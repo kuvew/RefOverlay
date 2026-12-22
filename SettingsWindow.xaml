@@ -1,0 +1,55 @@
+<Window x:Class="RefOverlay.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RefOverlay"
+        Title="設定 - 繪圖參考疊圖" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" UseLayoutRounding="True" InputMethod.IsInputMethodEnabled="False">
+    <Window.Resources>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,20,0,8" />
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="24,4,24,24">
+        <TextBlock Text="快速鍵" Style="{StaticResource Section}" Margin="0,8,0,4" />
+        <TextBlock Text="在任何程式裡都能按。點右邊的按鈕，再按下新的組合。" Opacity="0.75" TextWrapping="Wrap" Margin="0,0,0,6" />
+        <StackPanel x:Name="HotkeyRows" />
+        <TextBlock x:Name="Message" TextWrapping="Wrap" MinHeight="20" Margin="0,6,0,0" />
+
+        <TextBlock Text="操作" Style="{StaticResource Section}" Margin="0,8,0,8" />
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=OpacityStep, StringFormat={}{0:P0}}" />
+            <TextBlock Text="不透明度每次調整" />
+        </DockPanel>
+        <Slider x:Name="OpacityStep" Minimum="0.01" Maximum="0.2" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                Value="{Binding OpacityStep}" SmallChange="0.01" LargeChange="0.05" IsMoveToPointEnabled="True"
+                AutomationProperties.Name="不透明度每次調整" ToolTip="快速鍵和 Ctrl＋滾輪每一下調多少" />
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=ZoomStep, StringFormat={}{0:P0}}" />
+            <TextBlock Text="滾輪每格縮放" />
+        </DockPanel>
+        <Slider x:Name="ZoomStep" Minimum="0.01" Maximum="0.3" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                Value="{Binding ZoomStep}" SmallChange="0.01" LargeChange="0.05" IsMoveToPointEnabled="True"
+                AutomationProperties.Name="滾輪每格縮放" />
+        <CheckBox Content="在圖片上按兩下就鎖定" IsChecked="{Binding DoubleClickLocks}" Margin="0,8,0,0" />
+        <CheckBox Content="操作時在圖片上顯示提示文字" IsChecked="{Binding ShowTips}" />
+
+        <TextBlock Text="外觀與啟動" Style="{StaticResource Section}" />
+        <DockPanel>
+            <ComboBox DockPanel.Dock="Right" Width="190" AutomationProperties.Name="面板顏色"
+                      SelectedValuePath="Tag" SelectedValue="{Binding Theme}" SelectionChanged="Theme_Changed">
+                <ComboBoxItem Content="跟隨系統" Tag="{x:Static local:AppTheme.System}" />
+                <ComboBoxItem Content="淺色" Tag="{x:Static local:AppTheme.Light}" />
+                <ComboBoxItem Content="深色" Tag="{x:Static local:AppTheme.Dark}" />
+            </ComboBox>
+            <TextBlock Text="面板顏色" VerticalAlignment="Center" />
+        </DockPanel>
+        <CheckBox Content="啟動時打開上次的圖片" IsChecked="{Binding RestoreLastImage}" Margin="0,8,0,0" />
+
+        <DockPanel Margin="0,20,0,0">
+            <Button DockPanel.Dock="Right" Content="關閉" MinWidth="90" Click="Close_Click" />
+            <Button Content="全部恢復預設值" HorizontalAlignment="Left" Click="Defaults_Click" />
+        </DockPanel>
+    </StackPanel>
+</Window>
