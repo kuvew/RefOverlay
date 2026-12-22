@@ -34,6 +34,7 @@
                 AutomationProperties.Name="滾輪每格縮放" />
         <CheckBox Content="在圖片上按兩下就鎖定" IsChecked="{Binding DoubleClickLocks}" Margin="0,8,0,0" />
         <CheckBox Content="操作時在圖片上顯示提示文字" IsChecked="{Binding ShowTips}" />
+        <CheckBox Content="計時結束時播放鈴聲" IsChecked="{Binding TimerSound}" />
 
         <TextBlock Text="外觀與啟動" Style="{StaticResource Section}" />
         <DockPanel>

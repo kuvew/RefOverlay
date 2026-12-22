@@ -30,6 +30,11 @@ public sealed class AppSettings
     public int? OverlayX { get; set; }
     public int? OverlayY { get; set; }
 
+    public int TimerSeconds { get; set; } = 300;
+    /// <summary>Top-left corner of the countdown clock, in physical screen pixels.</summary>
+    public int? ClockX { get; set; }
+    public int? ClockY { get; set; }
+
     public double? PanelLeft { get; set; }
     public double? PanelTop { get; set; }
     public bool PanelTopmost { get; set; }
@@ -42,6 +47,7 @@ public sealed class AppSettings
     public double ZoomStep { get; set; } = 0.1;
     public bool DoubleClickLocks { get; set; } = true;
     public bool ShowTips { get; set; } = true;
+    public bool TimerSound { get; set; } = true;
     public bool RestoreLastImage { get; set; } = true;
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public AppTheme Theme { get; set; }
@@ -62,6 +68,7 @@ public sealed class AppSettings
         ZoomStep = defaults.ZoomStep;
         DoubleClickLocks = defaults.DoubleClickLocks;
         ShowTips = defaults.ShowTips;
+        TimerSound = defaults.TimerSound;
         RestoreLastImage = defaults.RestoreLastImage;
         Theme = defaults.Theme;
     }

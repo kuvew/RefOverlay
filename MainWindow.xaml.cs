@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace RefOverlay;
@@ -15,6 +16,8 @@ public partial class MainWindow : Window
     readonly OverlayState _s;
     readonly OverlayWindow _overlay;
     readonly GuidesWindow _guides;
+    readonly SketchTimer _timer;
+    readonly ClockWindow _clock;
     readonly AppSettings _settings;
     readonly string? _startupPath;
     readonly HotkeyManager _hotkeys;
@@ -24,6 +27,10 @@ public partial class MainWindow : Window
     // What the show/hide hotkey hid, so the next press brings back exactly that.
     bool _restoreImage, _restoreGuides;
     bool _snipping;
+
+    // Runs while the compare hotkey is held; _peekUndo puts things back on release.
+    readonly DispatcherTimer _peekTimer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
+    Action? _peekUndo;
 
     internal bool IsClosing { get; private set; }
 
@@ -55,9 +62,14 @@ public partial class MainWindow : Window
         _overlay.ResetRequested += ResetPosition;
 
         _guides = new GuidesWindow(_s);
+        _timer = new SketchTimer(_settings);
+        TimerRow.DataContext = _timer;
+        _clock = new ClockWindow(_s, _timer, _settings);
+        _clock.IsVisibleChanged += (_, _) => { if (!IsClosing) UpdatePanelTopmost(); };
 
         _s.PropertyChanged += OnStateChanged;
         _s.Guides.PropertyChanged += OnGuidesChanged;
+        _peekTimer.Tick += (_, _) => { if (!_hotkeys.IsHeld(HotkeyAction.Peek)) EndPeek(); };
         _hotkeys.Changed += UpdateHotkeyTexts;
         UpdateHotkeyTexts();
         UpdateFileText();
@@ -65,6 +77,7 @@ public partial class MainWindow : Window
         SourceInitialized += OnSourceInitialized;
         Loaded += (_, _) =>
         {
+            _clock.Place(NativeMethods.GetWorkArea(_hwnd));
             OpenStartupImage();
             if (_s.Guides.On) _s.Guides.Visible = true;
             _guides.Refresh();
@@ -123,10 +136,13 @@ public partial class MainWindow : Window
     void OnClosing(object? sender, CancelEventArgs e)
     {
         IsClosing = true;
+        EndPeek();
         _settingsWindow?.Close();
         _hotkeys.Suspend();
         SaveSettings();
 
+        _timer.Stop();
+        _clock.Close();
         _guides.Close();
         _overlay.ForceClose();
     }
@@ -190,6 +206,11 @@ public partial class MainWindow : Window
             SnipScreen();
             return 0;
         }
+        if (action == HotkeyAction.Timer)
+        {
+            _timer.Toggle();
+            return 0;
+        }
         if (!_s.HasContent) return 0;
         var guides = _s.Guides;
 
@@ -201,6 +222,9 @@ public partial class MainWindow : Window
                 break;
             case HotkeyAction.ShowHide:
                 ToggleAll();
+                break;
+            case HotkeyAction.Peek:
+                BeginPeek();
                 break;
             case HotkeyAction.MoreOpaque:
             case HotkeyAction.LessOpaque:
@@ -218,6 +242,40 @@ public partial class MainWindow : Window
                 break;
         }
         return 0;
+    }
+
+    /// <summary>
+    /// While the hotkey is held: hide the picture and lines to see the bare drawing, or, if they are
+    /// switched off, show them for a moment.
+    /// </summary>
+    void BeginPeek()
+    {
+        if (_peekUndo != null) return;
+        if (_s.ImageShowing || _s.Guides.Showing)
+        {
+            // Cloaking is instant and changes nothing else: no redraw, no focus or z-order change.
+            NativeMethods.SetCloaked(_overlay.Handle, true);
+            NativeMethods.SetCloaked(_guides.Handle, true);
+            _peekUndo = () =>
+            {
+                NativeMethods.SetCloaked(_overlay.Handle, false);
+                NativeMethods.SetCloaked(_guides.Handle, false);
+            };
+        }
+        else
+        {
+            ToggleAll();
+            _peekUndo = () => { if (_s.ImageShowing || _s.Guides.Showing) ToggleAll(); };
+        }
+        _peekTimer.Start();
+    }
+
+    void EndPeek()
+    {
+        _peekTimer.Stop();
+        var undo = _peekUndo;
+        _peekUndo = null;
+        undo?.Invoke();
     }
 
     /// <summary>Hide the picture and the perspective lines together, or bring back what was hidden.</summary>
@@ -433,6 +491,7 @@ public partial class MainWindow : Window
     void UpdateHotkeyTexts()
     {
         SnipButton.Content = _hotkeys.Label("框選螢幕截圖", HotkeyAction.Snip);
+        TimerButton.ToolTip = _hotkeys.Label("開始或暫停倒數", HotkeyAction.Timer);
         ResetButton.ToolTip = _hotkeys.Label("把圖片移回螢幕正中央，大小不變", HotkeyAction.Reset);
         HotkeyHelp.Text = string.Join("\n", HotkeyManager.Actions.Where(a => !_hotkeys[a].IsNone)
             .Select(a => $"{_hotkeys[a]}　{HotkeyManager.NameOf(a)}"));
@@ -501,15 +560,16 @@ public partial class MainWindow : Window
         const uint keepPlace = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE;
 
         bool adjusting = (_s.ImageShowing || _s.Guides.Showing) && !_s.Locked;
+        nint above = 0; // the lowest of our windows that the next one has to stay under
         if (adjusting || PanelTopmostBox.IsChecked == true)
         {
             Topmost = true;
             NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, keepPlace);
-            _guides.StayBelow = _hwnd;
+            above = _hwnd;
         }
         else if (Topmost)
         {
-            _guides.StayBelow = _overlay.StayBelow = 0;
+            _clock.StayBelow = _guides.StayBelow = _overlay.StayBelow = 0;
             nint foreground = NativeMethods.GetForegroundWindow();
             Topmost = false;
             // That leaves the panel above every normal window: tuck it behind the app being drawn in.
@@ -520,13 +580,21 @@ public partial class MainWindow : Window
             }
         }
 
-        // From top to bottom: panel, perspective lines, picture.
-        _overlay.StayBelow = _s.Guides.Showing ? _guides.Handle : _guides.StayBelow;
+        // From top to bottom: panel, countdown clock, perspective lines, picture.
+        _clock.StayBelow = above;
+        if (_timer.IsOn)
+        {
+            NativeMethods.BringForward(_clock.Handle);
+            above = _clock.Handle;
+        }
+        _guides.StayBelow = above;
         if (_s.Guides.Showing)
         {
             _guides.BringForward();
-            if (_s.ImageShowing) NativeMethods.BringForward(_overlay.Handle);
+            above = _guides.Handle;
         }
+        _overlay.StayBelow = above;
+        if (_s.ImageShowing && above != 0) NativeMethods.BringForward(_overlay.Handle);
     }
 
     /// <summary>Bring the picture back to the middle of the screen, wherever it went.</summary>
@@ -548,6 +616,8 @@ public partial class MainWindow : Window
     void Open_Click(object sender, RoutedEventArgs e) => OpenImage();
     void Paste_Click(object sender, RoutedEventArgs e) => PasteImage();
     void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+    void TimerToggle_Click(object sender, RoutedEventArgs e) => _timer.Toggle();
+    void TimerStop_Click(object sender, RoutedEventArgs e) => _timer.Stop();
     void Snip_Click(object sender, RoutedEventArgs e) => SnipScreen();
     void ActualSize_Click(object sender, RoutedEventArgs e) => _s.Scale = 1.0;
     void Fit_Click(object sender, RoutedEventArgs e) => _overlay.FitToScreen();

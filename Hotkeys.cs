@@ -2,7 +2,7 @@ using System.Windows.Input;
 
 namespace RefOverlay;
 
-public enum HotkeyAction { Lock = 1, ShowHide, MoreOpaque, LessOpaque, Reset, Snip }
+public enum HotkeyAction { Lock = 1, ShowHide, MoreOpaque, LessOpaque, Reset, Snip, Peek, Timer }
 
 /// <summary>A key with its modifiers. Key.None = no hotkey.</summary>
 public readonly record struct Hotkey(ModifierKeys Modifiers, Key Key)
@@ -94,10 +94,12 @@ public sealed class HotkeyManager
     {
         [HotkeyAction.Lock] = new(CtrlAlt, Key.L),
         [HotkeyAction.ShowHide] = new(CtrlAlt, Key.H),
+        [HotkeyAction.Peek] = new(CtrlAlt, Key.Q),
         [HotkeyAction.MoreOpaque] = new(CtrlAlt, Key.Up),
         [HotkeyAction.LessOpaque] = new(CtrlAlt, Key.Down),
         [HotkeyAction.Reset] = new(CtrlAlt, Key.Home),
         [HotkeyAction.Snip] = new(CtrlAlt, Key.Insert),
+        [HotkeyAction.Timer] = new(CtrlAlt, Key.End),
     };
 
     public static IEnumerable<HotkeyAction> Actions => Defaults.Keys;
@@ -127,12 +129,26 @@ public sealed class HotkeyManager
     {
         HotkeyAction.Lock => "鎖定／解鎖",
         HotkeyAction.ShowHide => "顯示／隱藏圖片和透視線",
+        HotkeyAction.Peek => "按住比對（放開恢復）",
         HotkeyAction.MoreOpaque => "提高不透明度",
         HotkeyAction.LessOpaque => "降低不透明度",
         HotkeyAction.Reset => "圖片回到原位",
         HotkeyAction.Snip => "框選螢幕截圖",
+        HotkeyAction.Timer => "計時開始／暫停",
         _ => action.ToString(),
     };
+
+    /// <summary>Is the hotkey still physically held down? Windows only reports the press, not the release.</summary>
+    public bool IsHeld(HotkeyAction action)
+    {
+        const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
+        var (modifiers, key) = _keys[action];
+        return key != Key.None && NativeMethods.IsKeyDown(KeyInterop.VirtualKeyFromKey(key)) &&
+            (!modifiers.HasFlag(ModifierKeys.Shift) || NativeMethods.IsKeyDown(VK_SHIFT)) &&
+            (!modifiers.HasFlag(ModifierKeys.Control) || NativeMethods.IsKeyDown(VK_CONTROL)) &&
+            (!modifiers.HasFlag(ModifierKeys.Alt) || NativeMethods.IsKeyDown(VK_MENU)) &&
+            (!modifiers.HasFlag(ModifierKeys.Windows) || NativeMethods.IsKeyDown(VK_LWIN) || NativeMethods.IsKeyDown(VK_RWIN));
+    }
 
     /// <summary>"text（Ctrl+Alt+L）", or just the text when there is no hotkey.</summary>
     public string Label(string text, HotkeyAction action) => _keys[action].IsNone ? text : $"{text}（{_keys[action]}）";

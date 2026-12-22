@@ -173,6 +173,18 @@
             </DockPanel>
         </StackPanel>
 
+        <DockPanel x:Name="TimerRow" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="停止" Click="TimerStop_Click" Margin="0,0,6,0"
+                        Visibility="{Binding IsOn, Converter={StaticResource ShowIf}}" />
+                <ComboBox Width="104" AutomationProperties.Name="計時長度" IsEnabled="{Binding CanChoose}"
+                          ItemsSource="{x:Static local:SketchTimer.Choices}" DisplayMemberPath="Name"
+                          SelectedValuePath="Seconds" SelectedValue="{Binding Seconds}" />
+                <Button x:Name="TimerButton" Content="{Binding ToggleText}" MinWidth="72" Margin="6,0,0,0" Click="TimerToggle_Click" />
+            </StackPanel>
+            <TextBlock Text="計時" VerticalAlignment="Center" />
+        </DockPanel>
+
         <UniformGrid Columns="2" Margin="0,12,0,0">
             <CheckBox Content="水平翻轉" IsChecked="{Binding FlipH}" />
             <CheckBox Content="灰階" IsChecked="{Binding Grayscale}" />

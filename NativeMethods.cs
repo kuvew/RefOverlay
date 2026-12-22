@@ -76,6 +76,11 @@ internal static class NativeMethods
     public static extern bool UnregisterHotKey(nint hWnd, int id);
 
     [DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int vk);
+
+    public static bool IsKeyDown(int vk) => GetAsyncKeyState(vk) < 0;
+
+    [DllImport("user32.dll")]
     public static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
