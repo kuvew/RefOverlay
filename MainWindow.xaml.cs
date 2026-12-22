@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -53,7 +55,14 @@ public partial class MainWindow : Window
         _s.LineColor = _settings.LineColor;
         _s.LineStrength = _settings.LineStrength;
         PanelTopmostBox.IsChecked = _settings.PanelTopmost;
+        foreach (var fold in Folds) fold.IsChecked = !_settings.FoldedSections.Contains(fold.Name);
         RestorePanelPosition();
+        LocationChanged += (_, _) => FitPanelToScreen();
+        SizeChanged += (_, e) =>
+        {
+            // Later, because the window itself only grows after this event.
+            if (e.NewSize.Height > e.PreviousSize.Height) Dispatcher.InvokeAsync(KeepPanelOnScreen, DispatcherPriority.Background);
+        };
 
         // Not owned by this window on purpose: minimizing the panel must not hide the overlay.
         _overlay = new OverlayWindow(_s, _settings, _hotkeys);
@@ -95,6 +104,7 @@ public partial class MainWindow : Window
         HwndSource.FromHwnd(_hwnd).AddHook(WndProc);
 
         _hotkeys.Attach(_hwnd);
+        FitPanelToScreen();
         UpdatePanelTopmost();
     }
 
@@ -172,7 +182,28 @@ public partial class MainWindow : Window
         _settings.PanelLeft = bounds.Left;
         _settings.PanelTop = bounds.Top;
         _settings.PanelTopmost = PanelTopmostBox.IsChecked == true;
+        _settings.FoldedSections = Folds.Where(f => f.IsChecked != true).Select(f => f.Name).ToList();
         _settings.Save();
+    }
+
+    ToggleButton[] Folds => [FoldImage, FoldLineArt, FoldGuides];
+
+    /// <summary>Never taller than the screen it is on; past that the panel scrolls.</summary>
+    void FitPanelToScreen()
+    {
+        if (_hwnd == 0 || WindowState == WindowState.Minimized) return;
+        MaxHeight = NativeMethods.GetWorkArea(_hwnd).Height / VisualTreeHelper.GetDpi(this).DpiScaleY;
+    }
+
+    /// <summary>Unfolding a section near the bottom of the screen moves the panel up to make room.</summary>
+    void KeepPanelOnScreen()
+    {
+        if (_hwnd == 0 || WindowState == WindowState.Minimized) return;
+        NativeMethods.GetWindowRect(_hwnd, out var panel);
+        var area = NativeMethods.GetWorkArea(_hwnd);
+        if (panel.Bottom <= area.Bottom) return;
+        NativeMethods.SetWindowPos(_hwnd, 0, panel.Left, Math.Max(area.Top, area.Bottom - panel.Height), 0, 0,
+            NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
     }
 
     void RestorePanelPosition()
@@ -197,6 +228,7 @@ public partial class MainWindow : Window
 
     nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        if (msg == NativeMethods.WM_DISPLAYCHANGE) Dispatcher.InvokeAsync(FitPanelToScreen);
         if (msg != NativeMethods.WM_HOTKEY) return 0;
         handled = true;
         if (_snipping) return 0;

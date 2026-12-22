@@ -39,6 +39,9 @@ public sealed class AppSettings
     public double? PanelTop { get; set; }
     public bool PanelTopmost { get; set; }
 
+    /// <summary>Names of the panel sections that are folded away.</summary>
+    public List<string> FoldedSections { get; set; } = [];
+
     // ---------- preferences, from the settings window ----------
 
     /// <summary>Hotkeys changed from the default: action name → keys, "" for none.</summary>
