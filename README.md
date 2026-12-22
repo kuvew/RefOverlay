@@ -6,7 +6,7 @@
 
 Windows 10／11，需要 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
-repo 裡只有原始碼，第一次用要先照下面「開發」的指令打包，再開 `publish\RefOverlay.exe`。
+從 [Releases](https://github.com/kuvew/RefOverlay/releases) 下載 `RefOverlay.exe`，直接打開就能用，不用安裝。想自己打包就照下面「開發」的指令。
 
 也可以把圖片檔拖到 `RefOverlay.exe` 上，或用「開啟檔案 → 選擇其他應用程式」指定它，會直接開那張圖。
 
