@@ -117,3 +117,7 @@ dotnet publish RefOverlay.csproj -c Release -r win-x64 -p:SelfContained=false -p
 
 - Windows 不讓一般視窗大過螢幕，所以疊圖視窗只蓋住圖片在螢幕內的部分，圖片在視窗裡面平移（`OverlayWindow.ApplyLayout`）。
 - 全程用軟體繪圖（`App.xaml.cs`）。透明視窗走 GPU 時，每改一次大小約卡 0.2 秒，控制面板還可能變成一片白。
+
+## 授權
+
+[MIT](LICENSE)：可以自由使用、修改和再發布，只要保留原本的版權聲明。
